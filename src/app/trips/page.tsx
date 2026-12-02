@@ -41,6 +41,8 @@ interface TripRow {
   tripCode: string;
   publicTrackingCode?: string;
   podPublicEnabled?: boolean;
+  podApproved?: boolean;
+  podApprovedDate?: string | null;
   lrNumber?: string;
   loadId: number;
   loadCode: string;
@@ -1222,6 +1224,35 @@ function TripsContent() {
                           }}
                         />
                         <span>Authorize Public POD Download</span>
+                      </label>
+                    )}
+                    {hasPermission("canManageTrips") && (
+                      <label className="inline-flex items-center gap-1.5 font-medium text-emerald-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(detailData.trip.podApproved)}
+                          onChange={async (e) => {
+                            const nextVal = e.target.checked;
+                            const today = new Date().toISOString().slice(0, 10);
+                            const res = await fetch(`/api/trips/${detailData.trip.id}`, {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                podApproved: nextVal,
+                                podApprovedDate: nextVal ? today : null,
+                              }),
+                            });
+                            if (res.ok) {
+                              notify(
+                                nextVal
+                                  ? "POD marked as Approved."
+                                  : "POD approval removed."
+                              );
+                              openDetail(detailData.trip.id, "workflow");
+                            }
+                          }}
+                        />
+                        <span>POD Approved</span>
                       </label>
                     )}
                     <a

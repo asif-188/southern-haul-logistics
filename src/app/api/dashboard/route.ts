@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, ne } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   billPayments,
   bills,
+  documents,
   drivers,
   invoicePayments,
   invoices,
@@ -74,6 +75,7 @@ export async function GET(req: NextRequest) {
       allShippers,
       invPmts,
       billPmts,
+      tripDocs,
     ] = await Promise.all([
       db.select().from(invoices).orderBy(desc(invoices.id)),
       db.select().from(bills).orderBy(desc(bills.id)),
@@ -85,6 +87,11 @@ export async function GET(req: NextRequest) {
       db.select().from(shippers),
       db.select().from(invoicePayments).orderBy(desc(invoicePayments.id)),
       db.select().from(billPayments).orderBy(desc(billPayments.id)),
+      db
+        .select()
+        .from(documents)
+        .where(eq(documents.entityType, "TRIP"))
+        .orderBy(desc(documents.uploadedAt)),
     ]);
 
     const shipperMap = new Map(allShippers.map((s) => [s.id, s.companyName]));
@@ -347,6 +354,95 @@ export async function GET(req: NextRequest) {
       status: t.status,
     });
 
+    // Real-time Loading, Unloading & POD Status across active Trip Management records
+    const podDocsByTrip = new Map<number, (typeof tripDocs)[number][]>();
+    for (const d of tripDocs) {
+      if (d.documentType === "Proof of Delivery (POD)") {
+        const list = podDocsByTrip.get(d.entityId) ?? [];
+        list.push(d);
+        podDocsByTrip.set(d.entityId, list);
+      }
+    }
+
+    const tripActivity = activeTrips.map((t) => {
+      const podDocs = podDocsByTrip.get(t.id) ?? [];
+      const latestPodDoc = podDocs[0] ?? null;
+      const podUploadDate = latestPodDoc
+        ? latestPodDoc.uploadedAt instanceof Date
+          ? latestPodDoc.uploadedAt.toISOString().slice(0, 10)
+          : String(latestPodDoc.uploadedAt).slice(0, 10)
+        : t.podDate || null;
+
+      const loadingStatus: "Loading Pending" | "Loading Completed" = [
+        "Truck Pending",
+        "Truck Allocated",
+        "Loading Pending",
+      ].includes(t.status)
+        ? "Loading Pending"
+        : "Loading Completed";
+
+      const unloadingStatus:
+        | "Unloading Completed"
+        | "Unloading Pending"
+        | "In Transit"
+        | "Awaiting Loading" = ["Delivered", "Completed"].includes(t.status)
+        ? "Unloading Completed"
+        : ["Reached Destination", "Unloading Pending"].includes(t.status)
+        ? "Unloading Pending"
+        : t.status === "In Transit"
+        ? "In Transit"
+        : "Awaiting Loading";
+
+      const podStatus: "POD Pending" | "POD Uploaded" | "POD Approved" =
+        podDocs.length === 0 && !t.podDate
+          ? "POD Pending"
+          : t.podApproved
+          ? "POD Approved"
+          : "POD Uploaded";
+
+      return {
+        id: t.id,
+        tripCode: t.tripCode,
+        lrNumber: t.lrNumber || t.tripCode,
+        date: t.loadingDate || t.createdAt.toISOString().slice(0, 10),
+        loadingDate: t.loadingDate || null,
+        unloadingDate: t.unloadingDate || null,
+        actualDeliveryDate: t.actualDeliveryDate || null,
+        shipperId: t.shipperId,
+        shipperName: shipperMap.get(t.shipperId) ?? "Shipper",
+        vehicleId: t.vehicleId,
+        truckNumber: vehicleMap.get(t.vehicleId) ?? "-",
+        loadingLocation: t.loadingLocation,
+        unloadingLocation: t.unloadingLocation,
+        loadingStatus,
+        unloadingStatus,
+        tripStatus: t.status,
+        podStatus,
+        podUploadDate,
+        podApproved: Boolean(t.podApproved),
+        podApprovedDate: t.podApprovedDate || null,
+        podDocCount: podDocs.length,
+      };
+    });
+
+    const loadingUnloadingSummary = {
+      totalLoads: tripActivity.length,
+      unallocatedLoads: activeLoads.filter((l) =>
+        ["New", "Pending Truck Allocation"].includes(l.status)
+      ).length,
+      loadingPending: tripActivity.filter((x) => x.loadingStatus === "Loading Pending").length,
+      loadingCompleted: tripActivity.filter((x) => x.loadingStatus === "Loading Completed").length,
+      inTransit: tripActivity.filter((x) => x.tripStatus === "In Transit").length,
+      unloadingPending: tripActivity.filter((x) => x.unloadingStatus === "Unloading Pending")
+        .length,
+      unloadingCompleted: tripActivity.filter(
+        (x) => x.unloadingStatus === "Unloading Completed"
+      ).length,
+      podPending: tripActivity.filter((x) => x.podStatus === "POD Pending").length,
+      podUploaded: tripActivity.filter((x) => x.podStatus === "POD Uploaded").length,
+      podApproved: tripActivity.filter((x) => x.podStatus === "POD Approved").length,
+    };
+
     return NextResponse.json({
       dateRange: { range, from, to },
       financialSummary: {
@@ -360,6 +456,12 @@ export async function GET(req: NextRequest) {
         outstandingPayables,
       },
       operationalSummary,
+      loadingUnloadingSummary,
+      tripActivity,
+      filterOptions: {
+        shippers: allShippers.map((s) => ({ id: s.id, name: s.companyName })),
+        trucks: allVehicles.map((v) => ({ id: v.id, vehicleNumber: v.vehicleNumber })),
+      },
       chartSeries,
       details: {
         periodSalesInvoices: activeInvoices

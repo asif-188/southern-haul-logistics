@@ -272,6 +272,8 @@ export const trips = pgTable("trips", {
   tripCode: text("trip_code").notNull().unique(),
   publicTrackingCode: text("public_tracking_code").default(""),
   podPublicEnabled: boolean("pod_public_enabled").notNull().default(true),
+  podApproved: boolean("pod_approved").notNull().default(false),
+  podApprovedDate: date("pod_approved_date"),
   lrNumber: text("lr_number").default(""),
   loadId: integer("load_id")
     .notNull()

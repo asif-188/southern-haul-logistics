@@ -27,12 +27,16 @@ const updateTripSchema = z.object({
   expectedDeliveryDate: z.string().nullable().optional(),
   actualDeliveryDate: z.string().nullable().optional(),
   totalWeight: z.coerce.number().min(0).optional(),
+  unloadingWeight: z.coerce.number().min(0).optional(),
   freightAmount: z.coerce.number().min(0).optional(),
   truckHireAmount: z.coerce.number().min(0).optional(),
   brokerCommission: z.coerce.number().min(0).optional(),
   additionalExpenses: z.coerce.number().min(0).optional(),
   status: z.enum(TRIP_STATUSES).optional(),
   podPublicEnabled: z.boolean().optional(),
+  podApproved: z.boolean().optional(),
+  podApprovedDate: z.string().nullable().optional(),
+  podDate: z.string().nullable().optional(),
   remarks: z.string().optional(),
   ewayBillNumber: z.string().optional(),
   ewayBillExpiryDate: z.string().nullable().optional(),
@@ -175,6 +179,9 @@ export async function PATCH(
             ? { actualDeliveryDate: body.actualDeliveryDate || null }
             : {}),
           ...(body.totalWeight !== undefined ? { totalWeight: body.totalWeight.toFixed(2) } : {}),
+          ...(body.unloadingWeight !== undefined
+            ? { unloadingWeight: body.unloadingWeight.toFixed(2) }
+            : {}),
           ...(body.freightAmount !== undefined
             ? { freightAmount: body.freightAmount.toFixed(2) }
             : {}),
@@ -191,6 +198,13 @@ export async function PATCH(
           ...(body.podPublicEnabled !== undefined
             ? { podPublicEnabled: body.podPublicEnabled }
             : {}),
+          ...(body.podApproved !== undefined
+            ? { podApproved: body.podApproved }
+            : {}),
+          ...(body.podApprovedDate !== undefined
+            ? { podApprovedDate: body.podApprovedDate || null }
+            : {}),
+          ...(body.podDate !== undefined ? { podDate: body.podDate || null } : {}),
           ...(body.remarks !== undefined ? { remarks: body.remarks.trim() } : {}),
           ...(body.ewayBillNumber !== undefined
             ? { ewayBillNumber: body.ewayBillNumber.trim().toUpperCase() }

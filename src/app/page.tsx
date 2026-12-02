@@ -26,6 +26,11 @@ import {
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import {
+  LoadingUnloadingDashboardSection,
+  type LoadingUnloadingSummary,
+  type TripActivityRow,
+} from "@/components/LoadingUnloadingDashboardSection";
 import { Modal, StatusBadge } from "@/components/ui";
 import { formatINR } from "@/lib/calculations";
 
@@ -127,6 +132,12 @@ interface DashboardData {
     tripsInProgress: number;
     tripsCompleted: number;
     deliveriesPending: number;
+  };
+  loadingUnloadingSummary?: LoadingUnloadingSummary;
+  tripActivity?: TripActivityRow[];
+  filterOptions?: {
+    shippers: { id: number; name: string }[];
+    trucks: { id: number; vehicleNumber: string }[];
   };
   chartSeries?: {
     label: string;
@@ -414,6 +425,27 @@ export default function DashboardPage() {
               />
             </div>
           </section>
+
+          {/* Loading & Unloading Status Summary Cards + Filterable Trip Activity Table */}
+          <LoadingUnloadingDashboardSection
+            summary={
+              data.loadingUnloadingSummary ?? {
+                totalLoads: totalTripsCount,
+                unallocatedLoads: data.operationalSummary.loadsPending,
+                loadingPending: 0,
+                loadingCompleted: 0,
+                inTransit: 0,
+                unloadingPending: 0,
+                unloadingCompleted: 0,
+                podPending: 0,
+                podUploaded: 0,
+                podApproved: 0,
+              }
+            }
+            tripActivity={data.tripActivity ?? []}
+            filterOptions={data.filterOptions ?? { shippers: [], trucks: [] }}
+            onDashboardUpdated={loadDashboard}
+          />
 
           {/* Primary 3-Column Row: Recent Trips, Outstanding Payments, Alerts */}
           <section className="grid grid-cols-1 gap-5 lg:grid-cols-3">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, Play, X } from "lucide-react";
 import { SouthernHaulBrandLogo } from "./BrandLogo";
 
@@ -19,31 +19,47 @@ export function IntroVideoOverlay({
 }: IntroVideoOverlayProps) {
   const [fadingOut, setFadingOut] = useState(false);
   const [remainingSec, setRemainingSec] = useState(6);
-  const [progress, setProgress] = useState(0);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) {
       setFadingOut(false);
       setRemainingSec(6);
-      setProgress(0);
+      if (progressBarRef.current) {
+        progressBarRef.current.style.width = "0%";
+      }
       return;
     }
 
-    const startedAt = Date.now();
-    const tick = setInterval(() => {
-      const elapsed = Date.now() - startedAt;
-      const pct = Math.min(100, (elapsed / INTRO_DURATION_MS) * 100);
-      const secs = Math.max(0, Math.ceil((INTRO_DURATION_MS - elapsed) / 1000));
-      setProgress(pct);
-      setRemainingSec(secs);
-      if (elapsed >= INTRO_DURATION_MS) {
-        clearInterval(tick);
-        setFadingOut(true);
-        setTimeout(() => onComplete(), 450);
-      }
-    }, 80);
+    const startedAt = performance.now();
+    let rafId = 0;
+    let lastSec = 6;
+    let completed = false;
 
-    return () => clearInterval(tick);
+    const frame = (now: number) => {
+      const elapsed = now - startedAt;
+      const pct = Math.min(100, (elapsed / INTRO_DURATION_MS) * 100);
+      if (progressBarRef.current) {
+        progressBarRef.current.style.width = `${pct.toFixed(2)}%`;
+      }
+      const secs = Math.max(0, Math.ceil((INTRO_DURATION_MS - elapsed) / 1000));
+      if (secs !== lastSec) {
+        lastSec = secs;
+        setRemainingSec(secs);
+      }
+      if (elapsed >= INTRO_DURATION_MS) {
+        if (!completed) {
+          completed = true;
+          setFadingOut(true);
+          setTimeout(() => onComplete(), 450);
+        }
+        return;
+      }
+      rafId = requestAnimationFrame(frame);
+    };
+
+    rafId = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(rafId);
   }, [open, onComplete]);
 
   if (!open) return null;
@@ -60,14 +76,16 @@ export function IntroVideoOverlay({
         fadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      {/* Fullscreen Looping Highway Trucking Video */}
+      {/* Fullscreen Looping Highway Trucking Video (stabilized & GPU-composited) */}
       <video
         autoPlay
         muted
         loop
         playsInline
+        preload="auto"
         poster="/images/intro-aerial.jpg"
-        className="absolute inset-0 h-full w-full object-cover opacity-85"
+        style={{ transform: "translate3d(0, 0, 0) scale(1.01)" }}
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-85 will-change-transform"
       >
         <source src="/videos/freightflow-intro.mp4" type="video/mp4" />
       </video>
@@ -226,8 +244,8 @@ export function IntroVideoOverlay({
       <footer className="relative z-10 border-t border-white/20 bg-black/45 backdrop-blur-xs">
         <div className="h-0.5 w-full bg-white/10">
           <div
-            className="h-full bg-gradient-to-r from-[#c2410c] via-[#ef4444] to-[#fcd34d] transition-[width] duration-100"
-            style={{ width: `${progress}%` }}
+            ref={progressBarRef}
+            className="h-full w-0 bg-gradient-to-r from-[#c2410c] via-[#ef4444] to-[#fcd34d]"
           />
         </div>
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 text-[11px] tracking-[0.2em] text-white/60 sm:px-8">

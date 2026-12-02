@@ -324,11 +324,31 @@ export function PublicSiteShell({
                 Transport Services
               </h4>
               <ul className="space-y-2 text-xs text-slate-300">
-                <li>Full Truck Load (FTL)</li>
-                <li>Part Load (PTL)</li>
-                <li>Industrial Transportation</li>
-                <li>Commercial Goods Transportation</li>
-                <li>Dedicated Fleet Transportation</li>
+                <li>
+                  <Link href="/website#services" className="hover:text-white">
+                    Full Truck Load (FTL) &amp; Part Load (PTL)
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/website#services" className="hover:text-white">
+                    White Goods &amp; Closed Containers
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/website#services" className="hover:text-white">
+                    FMCG Products Distribution
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/website#services" className="hover:text-white">
+                    Coal &amp; Bulk Industrial Transport
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/website#services" className="hover:text-white">
+                    Dedicated Fleet (500+ Truck Network)
+                  </Link>
+                </li>
               </ul>
             </div>
 
@@ -339,15 +359,20 @@ export function PublicSiteShell({
               <div className="font-semibold text-white">
                 {site.contactPerson} — {site.contactDesignation}
               </div>
-              <div className="flex items-center gap-1.5">
-                <Phone className="h-3.5 w-3.5 shrink-0 text-[#fcd34d]" />
-                <span>{site.phone}</span>
+              <div className="flex items-start gap-1.5">
+                <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#fcd34d]" />
+                <span>{site.phone}, +91 8056232418, +91 9566677321</span>
               </div>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Mail className="h-3.5 w-3.5 shrink-0 text-[#fcd34d]" />
-                <a href={`mailto:${site.email}`} className="hover:text-white break-all">
-                  {site.email}
-                </a>
+              <div className="flex items-start gap-1.5 min-w-0">
+                <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#fcd34d]" />
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <a href={`mailto:${site.email}`} className="hover:text-white break-all">
+                    {site.email}
+                  </a>
+                  <a href="mailto:saleshlogistics@gmail.com" className="hover:text-white break-all">
+                    saleshlogistics@gmail.com
+                  </a>
+                </div>
               </div>
               <div className="flex items-start gap-1.5">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#fcd34d]" />

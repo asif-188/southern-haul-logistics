@@ -272,10 +272,7 @@ export default function DashboardPage() {
           <section className="relative overflow-hidden rounded-2xl border border-[#eae4d3] bg-white shadow-xs">
             <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
               <div className="relative z-10 px-6 py-7 sm:px-8 lg:col-span-6 bg-gradient-to-r from-white via-[#fcfaf2] to-white/85">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#fed7aa] bg-[#fff7ed] px-2.5 py-0.5 text-[11px] font-semibold text-[#c2410c]">
-                  Live Metrics: {data.dateRange.from} to {data.dateRange.to}
-                </span>
-                <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                   Southern Haul <span className="text-[#c2410c]">Logistics</span>
                 </h1>
                 <p className="mt-1 text-sm font-medium text-slate-600">

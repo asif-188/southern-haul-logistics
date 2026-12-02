@@ -549,7 +549,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="flex items-center gap-3 rounded-lg px-3 py-2 font-medium text-[#c2410c] bg-[#fff7ed]"
             >
               <Globe className="h-4 w-4 shrink-0" />
-              <span>Customer Website &amp; Track</span>
+              <span>Website</span>
             </Link>
             <button
               type="button"
@@ -816,9 +816,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               target="_blank"
               rel="noopener noreferrer"
               className="hidden lg:inline-flex items-center gap-1 rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-2.5 py-1.5 text-xs font-semibold text-[#c2410c] hover:bg-[#ffedd5]"
-              title="Open Public Customer Website & Tracking Portal"
+              title="Open Website & Tracking Portal"
             >
-              <Globe className="h-3.5 w-3.5" /> Customer Website
+              <Globe className="h-3.5 w-3.5" /> Website
             </Link>
             <button
               type="button"

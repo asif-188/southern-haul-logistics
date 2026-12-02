@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -23,7 +24,29 @@ export function getStorageProviderName(): StorageProvider {
 }
 
 function getLocalVaultRoot(): string {
-  return path.resolve(process.cwd(), process.env.LOCAL_STORAGE_DIR || ".data/vault");
+  const tmpVault = path.join(os.tmpdir(), "freightflow-vault");
+  const isServerless = Boolean(
+    process.env.VERCEL ||
+      process.env.VERCEL_ENV ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME
+  );
+  const explicit = process.env.LOCAL_STORAGE_DIR?.trim();
+  if (explicit) {
+    const abs = path.resolve(process.cwd(), explicit);
+    const tmpRoot = path.resolve(os.tmpdir());
+    const inTmp =
+      abs === tmpRoot ||
+      abs.startsWith(tmpRoot + path.sep) ||
+      abs.startsWith("/tmp/");
+    if (!isServerless || inTmp) {
+      return abs;
+    }
+    return tmpVault;
+  }
+  if (isServerless) {
+    return tmpVault;
+  }
+  return path.resolve(process.cwd(), ".data/vault");
 }
 
 export function validateUploadFile(fileName: string, mimeType: string, size: number) {

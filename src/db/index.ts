@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
@@ -15,7 +16,7 @@ type GlobalDbState = {
   db?: AppDatabase;
   pgClient?: Pool | PGlite;
   initPromise?: Promise<void>;
-  storageMode?: "POSTGRES_URL" | "PGLITE_LOCAL";
+  storageMode?: string;
 };
 
 const g = globalThis as unknown as { __freightflowDb?: GlobalDbState };
@@ -460,24 +461,92 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 );
 `;
 
+function resolveDatabaseUrl(): string {
+  return (
+    process.env.DATABASE_URL?.trim() ||
+    process.env.POSTGRES_URL?.trim() ||
+    process.env.POSTGRES_PRISMA_URL?.trim() ||
+    process.env.DATABASE_URL_UNPOOLED?.trim() ||
+    process.env.SUPABASE_DB_URL?.trim() ||
+    ""
+  );
+}
+
+function isServerlessReadOnly(): boolean {
+  return Boolean(
+    process.env.VERCEL ||
+      process.env.VERCEL_ENV ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME
+  );
+}
+
+function isPathInsideTmp(targetPath: string): boolean {
+  const tmpRoot = path.resolve(os.tmpdir());
+  const resolved = path.resolve(targetPath);
+  return (
+    resolved === tmpRoot ||
+    resolved.startsWith(tmpRoot + path.sep) ||
+    resolved.startsWith("/tmp/")
+  );
+}
+
+function resolvePgliteDir(): { dataDir: string; isTempFallback: boolean } {
+  const tmpDir = path.join(os.tmpdir(), "freightflow-pgdata");
+  const explicitDir = process.env.PGLITE_DATA_DIR?.trim();
+  if (explicitDir) {
+    const abs = path.resolve(process.cwd(), explicitDir);
+    if (!isServerlessReadOnly() || isPathInsideTmp(abs)) {
+      try {
+        fs.mkdirSync(abs, { recursive: true });
+        return { dataDir: abs, isTempFallback: isPathInsideTmp(abs) };
+      } catch {
+        // Read-only filesystem fallback
+      }
+    }
+    fs.mkdirSync(tmpDir, { recursive: true });
+    return { dataDir: tmpDir, isTempFallback: true };
+  }
+
+  if (isServerlessReadOnly()) {
+    fs.mkdirSync(tmpDir, { recursive: true });
+    return { dataDir: tmpDir, isTempFallback: true };
+  }
+
+  const localDir = path.resolve(process.cwd(), ".data/pgdata");
+  try {
+    fs.mkdirSync(localDir, { recursive: true });
+    return { dataDir: localDir, isTempFallback: false };
+  } catch {
+    fs.mkdirSync(tmpDir, { recursive: true });
+    return { dataDir: tmpDir, isTempFallback: true };
+  }
+}
+
 async function initializeSchemaAndAdmin() {
   const state = g.__freightflowDb!;
-  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const databaseUrl = resolveDatabaseUrl();
 
   if (databaseUrl) {
-    const pool = new Pool({ connectionString: databaseUrl });
+    const isLocalHost =
+      databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1");
+    const disableSsl = databaseUrl.includes("sslmode=disable");
+    const pool = new Pool({
+      connectionString: databaseUrl,
+      ssl: !isLocalHost && !disableSsl ? { rejectUnauthorized: false } : undefined,
+    });
     state.pgClient = pool;
     state.db = drizzlePg(pool, { schema });
     state.storageMode = "POSTGRES_URL";
     await pool.query(INIT_SQL);
   } else {
-    const dataDir = path.resolve(process.cwd(), process.env.PGLITE_DATA_DIR || ".data/pgdata");
-    fs.mkdirSync(dataDir, { recursive: true });
+    const { dataDir, isTempFallback } = resolvePgliteDir();
     const pglite = new PGlite(dataDir);
     await pglite.waitReady;
     state.pgClient = pglite;
     state.db = drizzlePglite(pglite, { schema }) as unknown as AppDatabase;
-    state.storageMode = "PGLITE_LOCAL";
+    state.storageMode = isTempFallback
+      ? "PGLITE_TMP (Set DATABASE_URL in Vercel Env for permanent DB)"
+      : "PGLITE_LOCAL";
     await pglite.exec(INIT_SQL);
   }
 
@@ -576,7 +645,11 @@ export async function getDb(): Promise<AppDatabase> {
 }
 
 export function getDbMode(): string {
-  return g.__freightflowDb?.storageMode ?? (process.env.DATABASE_URL ? "POSTGRES_URL" : "PGLITE_LOCAL");
+  if (g.__freightflowDb?.storageMode) return g.__freightflowDb.storageMode;
+  if (resolveDatabaseUrl()) return "POSTGRES_URL";
+  return isServerlessReadOnly()
+    ? "PGLITE_TMP (Set DATABASE_URL in Vercel Env for permanent DB)"
+    : "PGLITE_LOCAL";
 }
 
 export async function generateSequentialCode(

@@ -13,6 +13,13 @@ const nextConfig = {
     "jspdf",
     "jspdf-autotable",
   ],
+  outputFileTracingIncludes: {
+    "/api/**": [
+      "./node_modules/@electric-sql/pglite/dist/pglite.data",
+      "./node_modules/@electric-sql/pglite/dist/pglite.wasm",
+      "./node_modules/@electric-sql/pglite/dist/initdb.wasm",
+    ],
+  },
   webpack: (config) => {
     config.resolve.alias["@"] = path.join(__dirname, "src");
     return config;

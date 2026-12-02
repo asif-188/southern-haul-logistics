@@ -43,6 +43,7 @@ interface AppContextValue {
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
+const USER_CACHE_KEY = "shl_user_cache";
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -54,6 +55,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useLayoutEffect(() => {
     if (typeof window === "undefined") return;
+    try {
+      const cached = sessionStorage.getItem(USER_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached) as ClientUser;
+        if (parsed?.id) {
+          setUser(parsed);
+          setLoadingUser(false);
+        }
+      }
+    } catch {
+      // Ignore corrupt cache
+    }
     const p = window.location.pathname;
     if (p === "/" || p === "/login" || p === "/website") {
       setShowIntro(true);
@@ -87,12 +100,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        setUser(data.user ?? null);
+        const nextUser = data.user ?? null;
+        setUser(nextUser);
+        if (typeof window !== "undefined") {
+          if (nextUser) sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(nextUser));
+          else sessionStorage.removeItem(USER_CACHE_KEY);
+        }
       } else {
         setUser(null);
+        if (typeof window !== "undefined") sessionStorage.removeItem(USER_CACHE_KEY);
       }
     } catch {
       setUser(null);
+      if (typeof window !== "undefined") sessionStorage.removeItem(USER_CACHE_KEY);
     } finally {
       setLoadingUser(false);
     }
@@ -121,6 +141,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
+    if (typeof window !== "undefined") sessionStorage.removeItem(USER_CACHE_KEY);
     window.location.href = "/login";
   }, []);
 

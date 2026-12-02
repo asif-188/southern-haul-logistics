@@ -10,7 +10,7 @@ interface IntroVideoOverlayProps {
   mode?: "erp" | "website";
 }
 
-const INTRO_DURATION_MS = 6000;
+const INTRO_DURATION_MS = 2200;
 
 export function IntroVideoOverlay({
   open,
@@ -18,13 +18,13 @@ export function IntroVideoOverlay({
   mode = "erp",
 }: IntroVideoOverlayProps) {
   const [fadingOut, setFadingOut] = useState(false);
-  const [remainingSec, setRemainingSec] = useState(6);
+  const [remainingSec, setRemainingSec] = useState(3);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) {
       setFadingOut(false);
-      setRemainingSec(6);
+      setRemainingSec(3);
       if (progressBarRef.current) {
         progressBarRef.current.style.width = "0%";
       }
@@ -33,7 +33,7 @@ export function IntroVideoOverlay({
 
     const startedAt = performance.now();
     let rafId = 0;
-    let lastSec = 6;
+    let lastSec = 3;
     let completed = false;
 
     const frame = (now: number) => {
@@ -51,7 +51,7 @@ export function IntroVideoOverlay({
         if (!completed) {
           completed = true;
           setFadingOut(true);
-          setTimeout(() => onComplete(), 450);
+          setTimeout(() => onComplete(), 180);
         }
         return;
       }
@@ -67,12 +67,12 @@ export function IntroVideoOverlay({
   const dismiss = (targetHref?: string) => {
     if (fadingOut) return;
     setFadingOut(true);
-    setTimeout(() => onComplete(targetHref), 320);
+    setTimeout(() => onComplete(targetHref), 160);
   };
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex flex-col justify-between bg-[#090b10] text-white transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[100] flex flex-col justify-between bg-[#090b10] text-white transition-opacity duration-200 ${
         fadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >

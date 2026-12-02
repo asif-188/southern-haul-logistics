@@ -216,6 +216,26 @@ export async function uploadPendingDocuments(
   return { uploadedCount };
 }
 
+/** Upload queued files for a newly created record and surface a unified toast notification. */
+export async function uploadAndNotifyPendingDocuments(
+  notify: (msg: string, type?: "success" | "error") => void,
+  successMessage: string,
+  entityType: string,
+  entityId: number | undefined,
+  queuedDocs: PendingDocItem[]
+): Promise<void> {
+  if (queuedDocs.length > 0 && entityId) {
+    const up = await uploadPendingDocuments(entityType, entityId, queuedDocs);
+    if (up.errorMessage) {
+      notify(`${successMessage} Document upload failed: ${up.errorMessage}`, "error");
+    } else {
+      notify(`${successMessage} (${up.uploadedCount} document(s) uploaded!)`);
+    }
+    return;
+  }
+  notify(successMessage);
+}
+
 export function PendingDocumentPicker({
   entityType,
   queuedDocs,

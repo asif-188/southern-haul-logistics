@@ -19,7 +19,10 @@ import {
   ExcelImportExportModal,
   Modal,
   PageHeader,
+  PendingDocumentPicker,
   StatusBadge,
+  uploadAndNotifyPendingDocuments,
+  type PendingDocItem,
 } from "@/components/ui";
 import { KeyboardTable, type KeyboardColumn } from "@/components/KeyboardTable";
 import { formatINR } from "@/lib/calculations";
@@ -69,6 +72,7 @@ export default function TruckOwnersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<OwnerRow | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [queuedDocs, setQueuedDocs] = useState<PendingDocItem[]>([]);
   const [saving, setSaving] = useState(false);
 
   const [profile, setProfile] = useState<{
@@ -102,11 +106,13 @@ export default function TruckOwnersPage() {
   function openNew() {
     setEditing(null);
     setForm(emptyForm);
+    setQueuedDocs([]);
     setFormOpen(true);
   }
 
   function openEdit(row: OwnerRow) {
     setEditing(row);
+    setQueuedDocs([]);
     setForm({
       ownerName: row.ownerName,
       companyName: row.companyName || "",
@@ -144,7 +150,18 @@ export default function TruckOwnersPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
-      notify(editing ? "Truck Owner updated." : "Truck Owner added.");
+      if (editing) {
+        notify("Truck Owner updated.");
+      } else {
+        await uploadAndNotifyPendingDocuments(
+          notify,
+          "Truck Owner added.",
+          "TRUCK_OWNER",
+          data.owner?.id,
+          queuedDocs
+        );
+      }
+      setQueuedDocs([]);
       setFormOpen(false);
       loadData();
     } catch (err) {
@@ -578,6 +595,17 @@ export default function TruckOwnersPage() {
               onChange={(e) => setForm({ ...form, paymentDetails: e.target.value })}
               className="w-full rounded-lg border border-slate-300 px-3 py-2"
             />
+          </div>
+          <div className="sm:col-span-2">
+            {editing ? (
+              <DocumentManager entityType="TRUCK_OWNER" entityId={editing.id} />
+            ) : (
+              <PendingDocumentPicker
+                entityType="TRUCK_OWNER"
+                queuedDocs={queuedDocs}
+                onChange={setQueuedDocs}
+              />
+            )}
           </div>
           <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
             <button

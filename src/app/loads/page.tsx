@@ -19,7 +19,10 @@ import {
   DocumentManager,
   Modal,
   PageHeader,
+  PendingDocumentPicker,
   StatusBadge,
+  uploadAndNotifyPendingDocuments,
+  type PendingDocItem,
 } from "@/components/ui";
 import { KeyboardTable, type KeyboardColumn } from "@/components/KeyboardTable";
 import { LOAD_STATUSES } from "@/lib/constants";
@@ -95,6 +98,7 @@ export default function LoadsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<LoadRow | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [queuedDocs, setQueuedDocs] = useState<PendingDocItem[]>([]);
   const [saving, setSaving] = useState(false);
 
   const [viewLoad, setViewLoad] = useState<LoadRow | null>(null);
@@ -139,11 +143,13 @@ export default function LoadsPage() {
   function openNew() {
     setEditing(null);
     setForm({ ...emptyForm, shipperId: shippers[0] ? String(shippers[0].id) : "" });
+    setQueuedDocs([]);
     setFormOpen(true);
   }
 
   function openEdit(row: LoadRow) {
     setEditing(row);
+    setQueuedDocs([]);
     setForm({
       loadDate: row.loadDate,
       shipperId: String(row.shipperId),
@@ -194,7 +200,18 @@ export default function LoadsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
-      notify(editing ? "Load updated." : "Load created.");
+      if (editing) {
+        notify("Load updated.");
+      } else {
+        await uploadAndNotifyPendingDocuments(
+          notify,
+          "Load created.",
+          "LOAD",
+          data.load?.id,
+          queuedDocs
+        );
+      }
+      setQueuedDocs([]);
       setFormOpen(false);
       loadData();
     } catch (err) {
@@ -841,6 +858,16 @@ export default function LoadsPage() {
               />
             </div>
           </div>
+
+          {editing ? (
+            <DocumentManager entityType="LOAD" entityId={editing.id} />
+          ) : (
+            <PendingDocumentPicker
+              entityType="LOAD"
+              queuedDocs={queuedDocs}
+              onChange={setQueuedDocs}
+            />
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button

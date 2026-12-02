@@ -20,7 +20,10 @@ import {
   ExcelImportExportModal,
   Modal,
   PageHeader,
+  PendingDocumentPicker,
   StatusBadge,
+  uploadAndNotifyPendingDocuments,
+  type PendingDocItem,
 } from "@/components/ui";
 import { KeyboardTable, type KeyboardColumn } from "@/components/KeyboardTable";
 import { VEHICLE_STATUSES, VEHICLE_TYPES } from "@/lib/constants";
@@ -77,6 +80,7 @@ export default function FleetPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<VehicleRow | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [queuedDocs, setQueuedDocs] = useState<PendingDocItem[]>([]);
   const [saving, setSaving] = useState(false);
 
   const [viewVehicle, setViewVehicle] = useState<VehicleRow | null>(null);
@@ -113,11 +117,13 @@ export default function FleetPage() {
   function openNew() {
     setEditing(null);
     setForm({ ...emptyForm, ownerId: owners[0] ? String(owners[0].id) : "" });
+    setQueuedDocs([]);
     setFormOpen(true);
   }
 
   function openEdit(row: VehicleRow) {
     setEditing(row);
+    setQueuedDocs([]);
     setForm({
       vehicleNumber: row.vehicleNumber,
       vehicleType: row.vehicleType,
@@ -159,7 +165,18 @@ export default function FleetPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
-      notify(editing ? "Vehicle updated." : "Vehicle registered.");
+      if (editing) {
+        notify("Vehicle updated.");
+      } else {
+        await uploadAndNotifyPendingDocuments(
+          notify,
+          "Vehicle registered.",
+          "VEHICLE",
+          data.vehicle?.id,
+          queuedDocs
+        );
+      }
+      setQueuedDocs([]);
       setFormOpen(false);
       loadData();
     } catch (err) {
@@ -649,6 +666,17 @@ export default function FleetPage() {
               onChange={(e) => setForm({ ...form, remarks: e.target.value })}
               className="w-full rounded-lg border border-slate-300 px-3 py-2"
             />
+          </div>
+          <div className="sm:col-span-2">
+            {editing ? (
+              <DocumentManager entityType="VEHICLE" entityId={editing.id} />
+            ) : (
+              <PendingDocumentPicker
+                entityType="VEHICLE"
+                queuedDocs={queuedDocs}
+                onChange={setQueuedDocs}
+              />
+            )}
           </div>
           <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
             <button

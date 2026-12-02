@@ -19,7 +19,10 @@ import {
   ExcelImportExportModal,
   Modal,
   PageHeader,
+  PendingDocumentPicker,
   StatusBadge,
+  uploadAndNotifyPendingDocuments,
+  type PendingDocItem,
 } from "@/components/ui";
 import { KeyboardTable, type KeyboardColumn } from "@/components/KeyboardTable";
 import { INDIAN_STATES } from "@/lib/constants";
@@ -77,6 +80,7 @@ export default function ShippersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ShipperRow | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [queuedDocs, setQueuedDocs] = useState<PendingDocItem[]>([]);
   const [saving, setSaving] = useState(false);
 
   const [profileData, setProfileData] = useState<{
@@ -116,11 +120,13 @@ export default function ShippersPage() {
   function openNew() {
     setEditing(null);
     setForm(emptyForm);
+    setQueuedDocs([]);
     setFormOpen(true);
   }
 
   function openEdit(row: ShipperRow) {
     setEditing(row);
+    setQueuedDocs([]);
     setForm({
       companyName: row.companyName,
       contactPerson: row.contactPerson,
@@ -168,7 +174,18 @@ export default function ShippersPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
-      notify(editing ? "Shipper updated." : "Shipper added.");
+      if (editing) {
+        notify("Shipper updated.");
+      } else {
+        await uploadAndNotifyPendingDocuments(
+          notify,
+          "Shipper added.",
+          "SHIPPER",
+          data.shipper?.id,
+          queuedDocs
+        );
+      }
+      setQueuedDocs([]);
       setFormOpen(false);
       fetchShippers();
     } catch (err) {
@@ -689,6 +706,17 @@ export default function ShippersPage() {
               onChange={(e) => setForm({ ...form, remarks: e.target.value })}
               className="w-full rounded-lg border border-slate-300 px-3 py-2"
             />
+          </div>
+          <div className="sm:col-span-2">
+            {editing ? (
+              <DocumentManager entityType="SHIPPER" entityId={editing.id} />
+            ) : (
+              <PendingDocumentPicker
+                entityType="SHIPPER"
+                queuedDocs={queuedDocs}
+                onChange={setQueuedDocs}
+              />
+            )}
           </div>
           <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
             <button

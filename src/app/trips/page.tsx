@@ -25,7 +25,10 @@ import {
   DocumentManager,
   Modal,
   PageHeader,
+  PendingDocumentPicker,
   StatusBadge,
+  uploadAndNotifyPendingDocuments,
+  type PendingDocItem,
 } from "@/components/ui";
 import { TripExcelImportModal } from "@/components/TripExcelImportModal";
 import { KeyboardTable, type KeyboardColumn } from "@/components/KeyboardTable";
@@ -110,6 +113,7 @@ function TripsContent() {
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [queuedDocs, setQueuedDocs] = useState<PendingDocItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     loadId: "",
@@ -256,6 +260,7 @@ function TripsContent() {
   const availableVehicles = vehicles.filter((v) => v.status === "Available");
 
   function openCreate() {
+    setQueuedDocs([]);
     setForm({
       loadId: "",
       allocationSource: "DIRECT",
@@ -333,7 +338,14 @@ function TripsContent() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create trip");
-      notify(`Trip ${data.trip.tripCode} created and truck allocated!`);
+      await uploadAndNotifyPendingDocuments(
+        notify,
+        `Trip ${data.trip.tripCode} created and truck allocated!`,
+        "TRIP",
+        data.trip?.id,
+        queuedDocs
+      );
+      setQueuedDocs([]);
       setCreateOpen(false);
       loadData();
     } catch (err) {
@@ -1085,6 +1097,12 @@ function TripsContent() {
               />
             </div>
           </div>
+
+          <PendingDocumentPicker
+            entityType="TRIP"
+            queuedDocs={queuedDocs}
+            onChange={setQueuedDocs}
+          />
 
           <div className="flex justify-end gap-2 pt-2">
             <button

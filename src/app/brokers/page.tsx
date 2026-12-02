@@ -19,7 +19,10 @@ import {
   ExcelImportExportModal,
   Modal,
   PageHeader,
+  PendingDocumentPicker,
   StatusBadge,
+  uploadAndNotifyPendingDocuments,
+  type PendingDocItem,
 } from "@/components/ui";
 import { KeyboardTable, type KeyboardColumn } from "@/components/KeyboardTable";
 import { formatINR } from "@/lib/calculations";
@@ -71,6 +74,7 @@ export default function BrokersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<BrokerRow | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [queuedDocs, setQueuedDocs] = useState<PendingDocItem[]>([]);
   const [saving, setSaving] = useState(false);
 
   const [profile, setProfile] = useState<{
@@ -104,11 +108,13 @@ export default function BrokersPage() {
   function openNew() {
     setEditing(null);
     setForm(emptyForm);
+    setQueuedDocs([]);
     setFormOpen(true);
   }
 
   function openEdit(row: BrokerRow) {
     setEditing(row);
+    setQueuedDocs([]);
     setForm({
       brokerName: row.brokerName,
       companyName: row.companyName || "",
@@ -144,7 +150,18 @@ export default function BrokersPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
-      notify(editing ? "Broker updated." : "Broker added.");
+      if (editing) {
+        notify("Broker updated.");
+      } else {
+        await uploadAndNotifyPendingDocuments(
+          notify,
+          "Broker added.",
+          "BROKER",
+          data.broker?.id,
+          queuedDocs
+        );
+      }
+      setQueuedDocs([]);
       setFormOpen(false);
       loadData();
     } catch (err) {
@@ -581,6 +598,17 @@ export default function BrokersPage() {
               onChange={(e) => setForm({ ...form, remarks: e.target.value })}
               className="w-full rounded-lg border border-slate-300 px-3 py-2"
             />
+          </div>
+          <div className="sm:col-span-2">
+            {editing ? (
+              <DocumentManager entityType="BROKER" entityId={editing.id} />
+            ) : (
+              <PendingDocumentPicker
+                entityType="BROKER"
+                queuedDocs={queuedDocs}
+                onChange={setQueuedDocs}
+              />
+            )}
           </div>
           <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
             <button

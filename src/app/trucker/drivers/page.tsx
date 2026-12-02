@@ -20,7 +20,10 @@ import {
   ExcelImportExportModal,
   Modal,
   PageHeader,
+  PendingDocumentPicker,
   StatusBadge,
+  uploadAndNotifyPendingDocuments,
+  type PendingDocItem,
 } from "@/components/ui";
 import { KeyboardTable, type KeyboardColumn } from "@/components/KeyboardTable";
 import { exportTableExcel, exportTablePdf } from "@/lib/pdf-export";
@@ -67,6 +70,7 @@ export default function DriversPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<DriverRow | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [queuedDocs, setQueuedDocs] = useState<PendingDocItem[]>([]);
   const [saving, setSaving] = useState(false);
 
   const [viewDriver, setViewDriver] = useState<DriverRow | null>(null);
@@ -101,11 +105,13 @@ export default function DriversPage() {
   function openNew() {
     setEditing(null);
     setForm(emptyForm);
+    setQueuedDocs([]);
     setFormOpen(true);
   }
 
   function openEdit(row: DriverRow) {
     setEditing(row);
+    setQueuedDocs([]);
     setForm({
       driverName: row.driverName,
       mobile: row.mobile,
@@ -139,7 +145,18 @@ export default function DriversPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
-      notify(editing ? "Driver updated." : "Driver added.");
+      if (editing) {
+        notify("Driver updated.");
+      } else {
+        await uploadAndNotifyPendingDocuments(
+          notify,
+          "Driver added.",
+          "DRIVER",
+          data.driver?.id,
+          queuedDocs
+        );
+      }
+      setQueuedDocs([]);
       setFormOpen(false);
       loadData();
     } catch (err) {
@@ -585,6 +602,17 @@ export default function DriversPage() {
               onChange={(e) => setForm({ ...form, remarks: e.target.value })}
               className="w-full rounded-lg border border-slate-300 px-3 py-2"
             />
+          </div>
+          <div className="sm:col-span-2">
+            {editing ? (
+              <DocumentManager entityType="DRIVER" entityId={editing.id} />
+            ) : (
+              <PendingDocumentPicker
+                entityType="DRIVER"
+                queuedDocs={queuedDocs}
+                onChange={setQueuedDocs}
+              />
+            )}
           </div>
           <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
             <button

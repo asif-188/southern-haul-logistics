@@ -10,7 +10,7 @@ interface IntroVideoOverlayProps {
   mode?: "erp" | "website";
 }
 
-const INTRO_DURATION_MS = 2200;
+const INTRO_DURATION_MS = 5000;
 
 export function IntroVideoOverlay({
   open,
@@ -18,13 +18,13 @@ export function IntroVideoOverlay({
   mode = "erp",
 }: IntroVideoOverlayProps) {
   const [fadingOut, setFadingOut] = useState(false);
-  const [remainingSec, setRemainingSec] = useState(3);
+  const [remainingSec, setRemainingSec] = useState(5);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) {
       setFadingOut(false);
-      setRemainingSec(3);
+      setRemainingSec(5);
       if (progressBarRef.current) {
         progressBarRef.current.style.width = "0%";
       }
@@ -33,7 +33,7 @@ export function IntroVideoOverlay({
 
     const startedAt = performance.now();
     let rafId = 0;
-    let lastSec = 3;
+    let lastSec = 5;
     let completed = false;
 
     const frame = (now: number) => {

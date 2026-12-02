@@ -62,8 +62,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [truckerOpen, setTruckerOpen] = useState(true);
-  const [loadsTripsOpen, setLoadsTripsOpen] = useState(true);
+  const [truckerOpen, setTruckerOpen] = useState(false);
+  const [loadsTripsOpen, setLoadsTripsOpen] = useState(false);
 
   const [alerts, setAlerts] = useState<SystemAlert[]>([]);
   const [alertsLoading, setAlertsLoading] = useState(false);
@@ -225,8 +225,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useLayoutEffect(() => {
     if (typeof window === "undefined") return;
     setCollapsed(readSessionBool(SIDEBAR_COLLAPSED_KEY, false));
-    setTruckerOpen(readSessionBool(SIDEBAR_TRUCKER_KEY, true));
-    setLoadsTripsOpen(readSessionBool(SIDEBAR_LOADS_KEY, true));
+    setTruckerOpen(readSessionBool(SIDEBAR_TRUCKER_KEY, false));
+    setLoadsTripsOpen(readSessionBool(SIDEBAR_LOADS_KEY, false));
   }, []);
 
   useLayoutEffect(() => {

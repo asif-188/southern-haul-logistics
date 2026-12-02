@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Download, Printer, Search } from "lucide-react";
+import { ChevronDown, Download, Printer, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useApp } from "@/components/AppContext";
 import { PageHeader, StatusBadge } from "@/components/ui";
@@ -97,6 +97,11 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [fin, setFin] = useState<FinancialOverview | null>(null);
   const [activeTab, setActiveTab] = useState<"reports" | "profitability">("reports");
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+
+  function toggleReportGroup(groupName: string) {
+    setOpenGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }));
+  }
 
   const loadReport = useCallback(async () => {
     setLoading(true);
@@ -426,32 +431,59 @@ export default function ReportsPage() {
           </div>
 
           {/* Desktop Report Selector Sidebar */}
-          <div className="no-print hidden lg:block lg:col-span-3 space-y-4">
-            {REPORT_GROUPS.map((grp) => (
-              <div
-                key={grp.group}
-                className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs"
-              >
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  {grp.group}
-                </div>
-                <div className="space-y-1">
-                  {grp.items.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => setSelectedReport(item.id)}
-                      className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
-                        selectedReport === item.id
-                          ? "bg-[#c2410c] text-white"
-                          : "text-slate-700 hover:bg-slate-100"
+          <div className="no-print hidden lg:block lg:col-span-3 space-y-3">
+            {REPORT_GROUPS.map((grp) => {
+              const isOpen = Boolean(openGroups[grp.group]);
+              const hasActiveItem = grp.items.some((i) => i.id === selectedReport);
+              return (
+                <div
+                  key={grp.group}
+                  className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleReportGroup(grp.group)}
+                    aria-expanded={isOpen}
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left transition-colors cursor-pointer ${
+                      hasActiveItem
+                        ? "bg-[#fff7ed] text-[#c2410c]"
+                        : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider">
+                        {grp.group}
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        {grp.items.length} reports
+                      </div>
+                    </div>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+                        isOpen ? "rotate-180" : ""
                       }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
+                      {grp.items.map((item) => (
+                        <button
+                          key={item.id}
+                          onClick={() => setSelectedReport(item.id)}
+                          className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                            selectedReport === item.id
+                              ? "bg-[#c2410c] text-white"
+                              : "text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Report Table Panel */}
